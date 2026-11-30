@@ -1,0 +1,25 @@
+# Mesure de la couverture des tests (pytest --cov). On ne mesure que le vrai code de l'application :
+# ni les tests eux-mêmes, ni les migrations, ni les points d'entrée générés par Django.
+[run]
+source = .
+branch = True
+omit =
+    */migrations/*
+    */tests/*
+    */tests.py
+    conftest.py
+    manage.py
+    config/wsgi.py
+    config/asgi.py
+
+[report]
+# En dessous de ce seuil, `pytest --cov` échoue (donc la CI aussi). La couverture réelle est de 96 % :
+# on garde quelques points de marge, mais un module entier sans test fera échouer la mesure.
+fail_under = 92
+show_missing = True
+skip_covered = True
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+    raise NotImplementedError
+    if TYPE_CHECKING:

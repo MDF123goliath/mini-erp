@@ -1,0 +1,239 @@
+/* Tableau de bord : cartes KPI, graphiques SVG épurés, indicateurs. */
+
+.dash__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dash__header .field {
+  margin: 0;
+  min-width: 8.5rem;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1.15rem;
+  margin-top: 1.75rem;
+}
+
+.figure {
+  padding: 1.15rem 1.25rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+/* Repère d'angle : devient orange quand l'indicateur demande une action */
+.figure::before {
+  content: "";
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-top: 2px solid var(--signal);
+  border-right: 2px solid var(--signal);
+}
+
+.figure--alert::before {
+  border-color: var(--warn);
+}
+
+.figure__value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: clamp(1.7rem, 2.8vw, 2.3rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure__label {
+  margin-top: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.dash__section {
+  margin-top: 2.25rem;
+}
+
+.dash__section .section-title {
+  margin-top: 0;
+}
+
+.chart-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 2rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.chart-summary strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-scroll {
+  max-width: 58rem;
+  overflow-x: auto;
+  padding: 1.25rem 1.25rem 0.75rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  min-width: 36rem;
+  height: auto;
+}
+
+.chart text {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--muted);
+}
+
+.chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.chart .bar {
+  fill: var(--signal);
+  rx: 2px;
+  transition: opacity 0.15s ease;
+}
+
+.chart .bar:hover {
+  opacity: 0.85;
+}
+
+.chart .bar--max {
+  fill: var(--hazard);
+}
+
+.chart-details {
+  max-width: 58rem;
+  margin-top: 0.75rem;
+}
+
+.chart-details summary {
+  cursor: pointer;
+  color: var(--steel);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.chart-details .table-wrap,
+.chart-details .table {
+  margin-top: 0.6rem;
+}
+
+.indicators {
+  max-width: 56rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.indicator {
+  display: grid;
+  grid-template-columns: 13.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 0.95rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.indicator:last-child {
+  border-bottom: 0;
+}
+
+.indicator__label {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.indicator__name {
+  font-weight: 600;
+}
+
+.indicator .sub {
+  display: block;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+.indicator__value {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--signal);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .indicator {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Rapport de gestion */
+.figure--compact .figure__value {
+  font-size: clamp(1.15rem, 1.8vw, 1.5rem);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.report__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.report__controls .field {
+  margin: 0;
+  min-width: 8.5rem;
+}
+
+.report__note {
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.report__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.report__sub-title {
+  margin: 0 0 0.6rem;
+  font-size: 1.05rem;
+}
+
+/* Les montants restent sur une ligne dans les tableaux du rapport */
+.report__grid .table td.num {
+  white-space: nowrap;
+}

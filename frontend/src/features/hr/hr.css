@@ -1,0 +1,46 @@
+/* Module Personnel : barre de taux de présence, avis. */
+
+.rate {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+.rate__bar {
+  position: relative;
+  width: 7rem;
+  height: 0.6rem;
+  background: var(--line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+/* Jauge segmentée, comme un indicateur de niveau */
+.rate__bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: repeating-linear-gradient(90deg, var(--signal) 0 5px, transparent 5px 7px);
+}
+
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.95rem;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+  color: var(--warn);
+  font-size: 0.9rem;
+}
+
+.notice--danger {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  border-left-color: var(--danger);
+  color: var(--danger);
+}
+
+.cell-text {
+  max-width: 24rem;
+}

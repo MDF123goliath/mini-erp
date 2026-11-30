@@ -1,0 +1,326 @@
+==============================================================================
+ MINI-ERP : SCHEMA DE BASE DE DONNEES (PostgreSQL)
+==============================================================================
+ Notation : PK = clé primaire | FK = clé étrangère | UQ = unique | NN = non nul
+ Toutes les tables héritent de (core.BaseModel) :
+   created_at TIMESTAMPTZ NN, updated_at TIMESTAMPTZ NN
+ Les PK sont des BIGSERIAL (id) sauf mention contraire.
+==============================================================================
+
+
+------------------------------------------------------------------------------
+ APP : authentication / settings_app (rôles et utilisateurs)
+------------------------------------------------------------------------------
+
+TABLE role
+  id                 PK
+  name               VARCHAR(100) UQ NN        -- ex. Admin, Magasinier, Vendeur, RH
+  description        TEXT
+  is_active          BOOLEAN NN DEFAULT true
+
+TABLE role_module_permission
+  id                 PK
+  role_id            FK -> role.id NN (ON DELETE CASCADE)
+  module             VARCHAR(30) NN            -- inventory | sales | hr | settings | dashboard
+  can_read           BOOLEAN NN DEFAULT true
+  can_write          BOOLEAN NN DEFAULT false
+  can_delete         BOOLEAN NN DEFAULT false
+  UQ (role_id, module)
+
+TABLE user_account                              -- modèle User personnalisé (AbstractUser)
+  id                 PK
+  username           VARCHAR(150) UQ NN
+  email              VARCHAR(254) UQ NN
+  password           VARCHAR(128) NN
+  first_name         VARCHAR(150) NN
+  last_name          VARCHAR(150) NN
+  role_id            FK -> role.id NN (ON DELETE PROTECT)
+  is_active          BOOLEAN NN DEFAULT true
+  is_staff           BOOLEAN NN DEFAULT false
+  last_login         TIMESTAMPTZ
+
+
+------------------------------------------------------------------------------
+ APP : hr (personnel)
+------------------------------------------------------------------------------
+
+TABLE employee
+  id                 PK
+  user_id            FK -> user_account.id UQ (ON DELETE SET NULL)  -- compte optionnel
+  matricule          VARCHAR(30) UQ NN
+  first_name         VARCHAR(100) NN
+  last_name          VARCHAR(100) NN
+  phone              VARCHAR(30)
+  address            TEXT
+  hire_date          DATE NN
+  base_salary        NUMERIC(12,2) NN
+  status             VARCHAR(20) NN DEFAULT 'active'   -- active | suspended | dismissed
+  dismissal_date     DATE
+
+TABLE attendance
+  id                 PK
+  employee_id        FK -> employee.id NN (ON DELETE CASCADE)
+  date               DATE NN
+  check_in           TIME
+  check_out          TIME
+  status             VARCHAR(20) NN            -- present | late | absent | leave | suspended
+  late_minutes       INTEGER NN DEFAULT 0
+  note               TEXT
+  UQ (employee_id, date)
+  INDEX (date)
+
+TABLE sanction
+  id                 PK
+  employee_id        FK -> employee.id NN (ON DELETE CASCADE)
+  type               VARCHAR(20) NN            -- warning | suspension | dismissal
+  reason             TEXT NN
+  start_date         DATE NN
+  end_date           DATE                      -- NULL pour avertissement/renvoi
+  issued_by_id       FK -> user_account.id NN (ON DELETE PROTECT)
+  INDEX (employee_id, start_date)
+
+TABLE leave_type                                -- congé payé, maladie, sans solde...
+  id                 PK
+  name               VARCHAR(100) UQ NN
+  is_paid            BOOLEAN NN DEFAULT true
+  days_per_year      INTEGER NN DEFAULT 0
+
+TABLE leave_request
+  id                 PK
+  employee_id        FK -> employee.id NN (ON DELETE CASCADE)
+  leave_type_id      FK -> leave_type.id NN (ON DELETE PROTECT)
+  start_date         DATE NN
+  end_date           DATE NN
+  days_count         INTEGER NN
+  status             VARCHAR(20) NN DEFAULT 'pending'  -- pending | approved | rejected | cancelled
+  reason             TEXT
+  decided_by_id      FK -> user_account.id (ON DELETE SET NULL)
+  decided_at         TIMESTAMPTZ
+  CHECK (end_date >= start_date)
+
+TABLE leave_balance
+  id                 PK
+  employee_id        FK -> employee.id NN (ON DELETE CASCADE)
+  leave_type_id      FK -> leave_type.id NN (ON DELETE CASCADE)
+  year               INTEGER NN
+  entitled_days      NUMERIC(5,1) NN
+  used_days          NUMERIC(5,1) NN DEFAULT 0
+  UQ (employee_id, leave_type_id, year)
+
+TABLE annual_bonus
+  id                 PK
+  employee_id        FK -> employee.id NN (ON DELETE CASCADE)
+  bonus_rule_id      FK -> bonus_rule.id (ON DELETE SET NULL)
+  year               INTEGER NN
+  amount             NUMERIC(12,2) NN
+  computed_details   JSONB                     -- détail du calcul (assiduité, ancienneté...)
+  status             VARCHAR(20) NN DEFAULT 'draft'    -- draft | validated | paid
+  paid_at            TIMESTAMPTZ
+  UQ (employee_id, year)
+
+
+------------------------------------------------------------------------------
+ APP : settings_app (configuration de l'entreprise)
+------------------------------------------------------------------------------
+
+TABLE work_schedule                             -- emploi du temps de l'entreprise
+  id                 PK
+  weekday            SMALLINT NN               -- 0 = lundi ... 6 = dimanche
+  is_working_day     BOOLEAN NN DEFAULT true
+  start_time         TIME
+  end_time           TIME
+  late_tolerance_min INTEGER NN DEFAULT 10
+  UQ (weekday)
+
+TABLE company_holiday
+  id                 PK
+  date               DATE UQ NN
+  label              VARCHAR(150) NN
+
+TABLE bonus_rule
+  id                 PK
+  name               VARCHAR(150) NN
+  rule_type          VARCHAR(20) NN            -- fixed | percent_salary | attendance_based
+  value              NUMERIC(12,2) NN
+  min_attendance_pct NUMERIC(5,2)              -- seuil d'assiduité
+  min_seniority_months INTEGER NN DEFAULT 0
+  role_id            FK -> role.id (ON DELETE SET NULL)  -- NULL = tous les rôles
+  is_active          BOOLEAN NN DEFAULT true
+
+
+------------------------------------------------------------------------------
+ APP : inventory (articles, fournisseurs, livraisons, stock)
+------------------------------------------------------------------------------
+
+TABLE category
+  id                 PK
+  name               VARCHAR(100) UQ NN
+  parent_id          FK -> category.id (ON DELETE SET NULL)
+
+TABLE supplier
+  id                 PK
+  name               VARCHAR(150) NN
+  contact_name       VARCHAR(150)
+  email              VARCHAR(254)
+  phone              VARCHAR(30)
+  address            TEXT
+  is_active          BOOLEAN NN DEFAULT true
+
+TABLE article
+  id                 PK
+  sku                VARCHAR(50) UQ NN
+  name               VARCHAR(200) NN
+  description        TEXT
+  category_id        FK -> category.id (ON DELETE SET NULL)
+  unit               VARCHAR(20) NN DEFAULT 'piece'
+  purchase_price     NUMERIC(12,2) NN
+  sale_price         NUMERIC(12,2) NN
+  current_stock      INTEGER NN DEFAULT 0      -- mis à jour via stock_movement
+  alert_threshold    INTEGER NN DEFAULT 0
+  is_active          BOOLEAN NN DEFAULT true
+  CHECK (current_stock >= 0)
+
+TABLE article_supplier                          -- un article peut avoir plusieurs fournisseurs
+  id                 PK
+  article_id         FK -> article.id NN (ON DELETE CASCADE)
+  supplier_id        FK -> supplier.id NN (ON DELETE CASCADE)
+  supplier_price     NUMERIC(12,2)
+  lead_time_days     INTEGER
+  UQ (article_id, supplier_id)
+
+TABLE delivery                                  -- livraison reçue d'un fournisseur
+  id                 PK
+  reference          VARCHAR(50) UQ NN
+  supplier_id        FK -> supplier.id NN (ON DELETE PROTECT)
+  delivery_date      DATE NN
+  status             VARCHAR(20) NN DEFAULT 'pending'  -- pending | received | cancelled
+  received_by_id     FK -> user_account.id (ON DELETE SET NULL)
+  note               TEXT
+  INDEX (delivery_date)
+
+TABLE delivery_line
+  id                 PK
+  delivery_id        FK -> delivery.id NN (ON DELETE CASCADE)
+  article_id         FK -> article.id NN (ON DELETE PROTECT)
+  quantity           INTEGER NN CHECK (quantity > 0)
+  unit_cost          NUMERIC(12,2) NN
+  UQ (delivery_id, article_id)
+
+TABLE stock_movement                            -- source de vérité du stock
+  id                 PK
+  article_id         FK -> article.id NN (ON DELETE PROTECT)
+  movement_type      VARCHAR(20) NN            -- in_delivery | out_sale | adjustment | reservation | release
+  quantity           INTEGER NN                -- signé : + entrée / - sortie
+  stock_after        INTEGER NN
+  delivery_line_id   FK -> delivery_line.id (ON DELETE SET NULL)
+  sale_line_id       FK -> sale_line.id (ON DELETE SET NULL)
+  created_by_id      FK -> user_account.id (ON DELETE SET NULL)
+  note               TEXT
+  INDEX (article_id, created_at)
+
+
+------------------------------------------------------------------------------
+ APP : sales (ventes, réservations, factures, paiements)
+------------------------------------------------------------------------------
+
+TABLE customer
+  id                 PK
+  name               VARCHAR(150) NN
+  email              VARCHAR(254)
+  phone              VARCHAR(30)
+  address            TEXT
+
+TABLE sale
+  id                 PK
+  reference          VARCHAR(50) UQ NN
+  customer_id        FK -> customer.id (ON DELETE SET NULL)   -- NULL = client de passage
+  seller_id          FK -> employee.id NN (ON DELETE PROTECT)
+  sale_type          VARCHAR(20) NN            -- purchase | reservation
+  status             VARCHAR(20) NN            -- pending | confirmed | paid | cancelled | expired
+  sale_date          TIMESTAMPTZ NN
+  reservation_expiry TIMESTAMPTZ               -- renseigné si sale_type = reservation
+  total_amount       NUMERIC(12,2) NN DEFAULT 0
+  discount_amount    NUMERIC(12,2) NN DEFAULT 0
+  INDEX (sale_date)
+  INDEX (status)
+
+TABLE sale_line
+  id                 PK
+  sale_id            FK -> sale.id NN (ON DELETE CASCADE)
+  article_id         FK -> article.id NN (ON DELETE PROTECT)
+  quantity           INTEGER NN CHECK (quantity > 0)
+  unit_price         NUMERIC(12,2) NN          -- prix figé au moment de la vente
+  line_total         NUMERIC(12,2) NN
+  INDEX (article_id)
+
+TABLE invoice
+  id                 PK
+  number             VARCHAR(30) UQ NN         -- séquentiel, ex. FAC-2026-000123
+  sale_id            FK -> sale.id UQ NN (ON DELETE PROTECT)
+  issue_date         DATE NN
+  subtotal           NUMERIC(12,2) NN
+  tax_amount         NUMERIC(12,2) NN DEFAULT 0
+  total_amount       NUMERIC(12,2) NN
+  status             VARCHAR(20) NN DEFAULT 'issued'   -- issued | paid | cancelled
+  pdf_file           VARCHAR(255)
+
+TABLE payment_method
+  id                 PK
+  name               VARCHAR(50) UQ NN         -- espèces, mobile money, carte, virement
+  is_active          BOOLEAN NN DEFAULT true
+
+TABLE payment
+  id                 PK
+  invoice_id         FK -> invoice.id NN (ON DELETE PROTECT)
+  payment_method_id  FK -> payment_method.id NN (ON DELETE PROTECT)
+  amount             NUMERIC(12,2) NN CHECK (amount > 0)
+  paid_at            TIMESTAMPTZ NN
+  transaction_ref    VARCHAR(100)
+
+
+==============================================================================
+ RELATIONS PRINCIPALES (résumé)
+==============================================================================
+ role 1---N user_account
+ role 1---N role_module_permission
+ user_account 1---0..1 employee
+ employee 1---N attendance | sanction | leave_request | leave_balance | annual_bonus
+ leave_type 1---N leave_request | leave_balance
+ bonus_rule 1---N annual_bonus
+ category 1---N article
+ supplier N---N article  (via article_supplier)
+ supplier 1---N delivery 1---N delivery_line N---1 article
+ article 1---N stock_movement
+ customer 1---N sale 1---N sale_line N---1 article
+ employee (vendeur) 1---N sale
+ sale 1---0..1 invoice 1---N payment N---1 payment_method
+
+
+==============================================================================
+ REQUETES DU TABLEAU DE BORD (pistes)
+==============================================================================
+ Totaux              : COUNT sur employee (status='active'), article, supplier
+ Ventes par mois     : SUM(sale.total_amount) GROUP BY date_trunc('month', sale_date)
+                       WHERE status IN ('confirmed','paid') AND année en cours
+ Livraisons par mois : COUNT(delivery) ou SUM(delivery_line.quantity)
+                       GROUP BY date_trunc('month', delivery_date) WHERE status='received'
+ Article le + vendu  : SUM(sale_line.quantity) GROUP BY article_id ORDER BY 1 DESC LIMIT 1
+ Personnel + présent : COUNT(attendance) WHERE status IN ('present','late')
+                       GROUP BY employee_id ORDER BY 1 DESC LIMIT 1
+ Personnel - présent : même requête avec ORDER BY 1 ASC LIMIT 1
+
+
+==============================================================================
+ REGLES D'INTEGRITE METIER (à gérer dans services.py + transactions)
+==============================================================================
+ 1. Une réception de livraison crée des stock_movement (+) et met à jour
+    article.current_stock dans une même transaction atomique.
+ 2. Une vente confirmée crée des stock_movement (-) ; une réservation bloque le
+    stock (reservation) et le libère à expiration ou annulation (release).
+ 3. Une facture n'est jamais supprimée : on l'annule (status = 'cancelled').
+ 4. Un employé suspendu ou renvoyé ne peut plus avoir de présence ni de congé
+    approuvé sur la période concernée.
+ 5. Un congé approuvé décrémente leave_balance.used_days.
+ 6. Le prix de vente est copié dans sale_line.unit_price (historique figé).
+ 7. La somme des payment d'une facture ne peut pas dépasser invoice.total_amount.
+==============================================================================
